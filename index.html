@@ -1,0 +1,1171 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Aplikasi Absensi Tim Kedisiplinan</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  
+  <!-- Chart.js & Plugin DataLabels -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0"></script>
+
+  <!-- jsPDF & AutoTable untuk Download PDF F4 Landscape -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+  
+  <style>
+    .active-nav {
+      background-color: #f59e0b !important;
+      color: #0f172a !important;
+      font-weight: 700 !important;
+      box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+    }
+  </style>
+</head>
+<body class="bg-slate-100 font-sans text-slate-800 min-h-screen">
+
+  <!-- INITIAL LOADING SCREEN OVERLAY -->
+  <div id="app-loader" class="fixed inset-0 bg-blue-950 z-[100] flex flex-col items-center justify-center text-white p-4">
+    <i class="fa-solid fa-user-shield text-amber-400 text-6xl animate-bounce mb-4"></i>
+    <h2 class="text-xl font-bold tracking-wide">Memuat Aplikasi Absensi...</h2>
+    <p class="text-xs text-amber-300 mt-1 mb-4">Sinkronisasi data master untuk navigasi instan</p>
+    <div class="w-48 bg-blue-900 rounded-full h-2 overflow-hidden">
+      <div class="bg-amber-400 h-full w-full animate-pulse"></div>
+    </div>
+  </div>
+
+  <div class="flex flex-col md:flex-row min-h-screen">
+    
+    <!-- HEADER MODE HP -->
+    <header class="md:hidden bg-blue-950 text-white p-4 flex justify-between items-center sticky top-0 z-50 shadow-md">
+      <div class="flex items-center gap-2">
+        <i class="fa-solid fa-user-shield text-amber-400 text-xl"></i>
+        <span class="font-bold text-base tracking-wide text-white">Absensi Kedisiplinan</span>
+      </div>
+      <button onclick="toggleMobileMenu()" class="p-2 text-amber-400 focus:outline-none text-xl">
+        <i class="fa-solid fa-bars" id="menu-icon"></i>
+      </button>
+    </header>
+
+    <!-- SIDEBAR NAVIGATION -->
+    <aside id="sidebar-menu" class="hidden md:flex flex-col w-full md:w-64 bg-blue-950 text-white flex-shrink-0 z-40 transition-all duration-300">
+      <div class="hidden md:flex p-5 border-b border-blue-900 items-center gap-3 bg-blue-900/50">
+        <i class="fa-solid fa-user-shield text-amber-400 text-2xl"></i>
+        <div>
+          <h1 class="font-bold text-base leading-tight text-white">Absensi Siswa</h1>
+          <p class="text-xs text-amber-300 font-medium">Tim Kedisiplinan</p>
+        </div>
+      </div>
+
+      <nav class="p-3 space-y-2 flex-1">
+        <button onclick="switchTab('dashboard')" id="btn-dashboard" class="nav-btn active-nav w-full flex items-center gap-3 px-4 py-3 rounded-xl text-left text-sm font-medium hover:bg-blue-900 transition">
+          <i class="fa-solid fa-chart-pie w-5 text-center"></i> Dashboard
+        </button>
+        <button onclick="switchTab('absensi')" id="btn-absensi" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-left text-sm font-medium hover:bg-blue-900 transition">
+          <i class="fa-solid fa-clipboard-user w-5 text-center"></i> Input Absensi
+        </button>
+        <button onclick="switchTab('rekapTotal')" id="btn-rekapTotal" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-left text-sm font-medium hover:bg-blue-900 transition">
+          <i class="fa-solid fa-list-check w-5 text-center"></i> Rekap Total
+        </button>
+        <button onclick="switchTab('rekapHarian')" id="btn-rekapHarian" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-left text-sm font-medium hover:bg-blue-900 transition">
+          <i class="fa-solid fa-calendar-days w-5 text-center"></i> Rekap Harian
+        </button>
+      </nav>
+
+      <!-- Tombol Refresh Manual Data Server -->
+      <div class="p-3 border-t border-blue-900">
+        <button id="btn-sync-server" onclick="refreshMasterData()" class="w-full bg-blue-900 hover:bg-blue-800 text-amber-300 border border-blue-700 py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition">
+          <i class="fa-solid fa-rotate"></i> Perbarui Data Server
+        </button>
+      </div>
+    </aside>
+
+    <!-- MAIN CONTENT -->
+    <main class="flex-1 p-3 sm:p-6 overflow-x-hidden">
+      
+      <!-- 1. DASHBOARD TAB -->
+      <section id="tab-dashboard" class="tab-content">
+        <div class="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-slate-200 mb-5">
+          <div class="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
+            <div>
+              <h2 class="text-lg sm:text-xl font-bold text-blue-950">Dashboard Kehadiran</h2>
+              <p class="text-xs text-slate-500">Analisis statistik kehadiran & status fingerprint siswa.</p>
+            </div>
+            
+            <div class="flex flex-wrap items-center gap-2 w-full lg:w-auto">
+              <div class="flex-1 sm:flex-initial">
+                <label class="block text-[10px] font-bold text-slate-600 mb-1 uppercase">Tgl Mulai</label>
+                <input type="date" id="dash-start" onchange="renderDashboardFromCache()" class="w-full border-slate-300 border rounded-lg px-2.5 py-1.5 text-xs bg-slate-50">
+              </div>
+              <div class="flex-1 sm:flex-initial">
+                <label class="block text-[10px] font-bold text-slate-600 mb-1 uppercase">Tgl Selesai</label>
+                <input type="date" id="dash-end" onchange="renderDashboardFromCache()" class="w-full border-slate-300 border rounded-lg px-2.5 py-1.5 text-xs bg-slate-50">
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 mb-5">
+          <!-- Pie Chart -->
+          <div class="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-slate-200">
+            <h3 class="text-sm font-bold text-blue-950 mb-3 flex items-center gap-2">
+              <i class="fa-solid fa-chart-pie text-amber-500"></i> Persentase Kehadiran Total
+            </h3>
+            <div class="relative h-60 sm:h-64 flex justify-center">
+              <canvas id="pieChart"></canvas>
+            </div>
+          </div>
+
+          <!-- Diagram Batang 1: Kehadiran Per Kelas -->
+          <div class="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-slate-200">
+            <h3 class="text-sm font-bold text-blue-950 mb-3 flex items-center gap-2">
+              <i class="fa-solid fa-chart-column text-amber-500"></i> Kehadiran Per Kelas (Hadir vs Terlambat)
+            </h3>
+            <div id="barChartWrapper" class="relative max-h-[380px] overflow-x-auto pr-1">
+              <div id="barChartContainer" style="height: 280px; min-width: 500px;">
+                <canvas id="barChart"></canvas>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- DIAGRAM BATANG 3: STACKED BAR CHART -->
+        <div class="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-slate-200">
+          <div class="mb-3">
+            <h3 class="text-sm font-bold text-blue-950 flex items-center gap-2">
+              <i class="fa-solid fa-layer-group text-amber-500"></i> Status Fingerprint & Isian Walikelas (1 Batang Per Kelas)
+            </h3>
+            <p class="text-xs text-slate-500 mt-0.5">
+              <span class="inline-block w-3 h-3 bg-blue-700 rounded-sm mr-1"></span><b>Biru:</b> Sudah Fingerprint | 
+              <span class="inline-block w-3 h-3 bg-emerald-500 rounded-sm ml-2 mr-1"></span><b>Hijau:</b> Diisi Walikelas | 
+              <span class="inline-block w-3 h-3 bg-amber-500 rounded-sm ml-2 mr-1"></span><b>Oren:</b> Belum Fingerprint
+            </p>
+          </div>
+          <div id="fingerBarChartWrapper" class="relative overflow-x-auto pt-2">
+            <div id="fingerBarChartContainer" style="height: 310px; min-width: 550px;">
+              <canvas id="fingerBarChart"></canvas>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. ABSENSI TAB -->
+      <section id="tab-absensi" class="tab-content hidden">
+        <div class="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-slate-200 mb-5">
+          <h2 class="text-lg sm:text-xl font-bold mb-3 text-blue-950">Form Input Absensi Kelas</h2>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Pilih Kelas</label>
+              <select id="absensi-kelas" onchange="renderAbsensiTableFromCache()" class="w-full border-slate-300 border rounded-lg px-3 py-2 text-sm bg-slate-50 font-bold text-blue-950"></select>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Pilih Tanggal</label>
+              <input type="date" id="absensi-tanggal" onchange="renderAbsensiTableFromCache()" class="w-full border-slate-300 border rounded-lg px-3 py-2 text-sm bg-slate-50 font-bold text-blue-950">
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+          <div class="p-4 bg-blue-950 text-white flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+            <div>
+              <span class="font-bold text-sm text-amber-400"><i class="fa-solid fa-users mr-1"></i> Daftar Status Siswa</span>
+              <p class="text-[11px] text-slate-200 mt-0.5"><i class="fa-solid fa-triangle-exclamation text-amber-300 mr-1"></i> Siswa belum fingerprint ditaruh di posisi teratas.</p>
+            </div>
+            <button id="btn-simpan-absensi" onclick="saveAbsensi()" class="w-full sm:w-auto bg-amber-500 hover:bg-amber-600 text-blue-950 px-5 py-2 rounded-lg text-xs font-bold shadow transition flex items-center justify-center gap-1">
+              <i class="fa-solid fa-floppy-disk mr-1"></i> Simpan Isian Walikelas
+            </button>
+          </div>
+          
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs sm:text-sm">
+              <thead class="bg-slate-100 text-blue-950 font-bold border-b">
+                <tr>
+                  <th class="p-3">ID / PIN</th>
+                  <th class="p-3">Nama Siswa</th>
+                  <th class="p-3">Jam Masuk</th>
+                  <th class="p-3">Fingerprint</th>
+                  <th class="p-3 text-center">Status (Walikelas)</th>
+                </tr>
+              </thead>
+              <tbody id="absensi-table-body" class="divide-y">
+                <tr><td colspan="5" class="p-4 text-center text-slate-400">Pilih kelas dan tanggal.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. REKAP TOTAL TAB -->
+      <section id="tab-rekapTotal" class="tab-content hidden">
+        <div class="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-slate-200 mb-5">
+          <h2 class="text-lg sm:text-xl font-bold mb-3 text-blue-950">Rekap Akumulasi Absensi</h2>
+          
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Filter Kelas</label>
+              <select id="rekap-kelas" onchange="renderRekapTotalFromCache()" class="w-full border-slate-300 border rounded-lg px-3 py-2 text-xs bg-slate-50 font-bold">
+                <option value="ALL">Semua Kelas</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Tanggal Mulai</label>
+              <input type="date" id="rekap-start" onchange="renderRekapTotalFromCache()" class="w-full border-slate-300 border rounded-lg px-2.5 py-1.5 text-xs bg-slate-50 font-bold">
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Tanggal Selesai</label>
+              <input type="date" id="rekap-end" onchange="renderRekapTotalFromCache()" class="w-full border-slate-300 border rounded-lg px-2.5 py-1.5 text-xs bg-slate-50 font-bold">
+            </div>
+          </div>
+
+          <div class="relative">
+            <span class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none text-slate-400 text-xs">
+              <i class="fa-solid fa-magnifying-glass"></i>
+            </span>
+            <input type="text" id="rekap-search" onkeyup="filterRekapTable()" placeholder="Cari Nama atau ID Siswa..." class="w-full border-slate-300 border rounded-lg pl-9 pr-3 py-2 text-xs bg-white">
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs sm:text-sm">
+              <thead class="bg-blue-950 text-amber-400 font-bold border-b">
+                <tr>
+                  <th class="p-3">ID / PIN</th>
+                  <th class="p-3">Nama Siswa</th>
+                  <th class="p-3">Kelas</th>
+                  <th class="p-3 text-center text-emerald-300">Hadir (H)</th>
+                  <th class="p-3 text-center text-sky-300">Ijin (I)</th>
+                  <th class="p-3 text-center text-amber-300">Sakit (S)</th>
+                  <th class="p-3 text-center text-rose-300">Alpa (A)</th>
+                  <th class="p-3 text-center text-purple-300">Terlambat (T)</th>
+                </tr>
+              </thead>
+              <tbody id="rekap-total-body" class="divide-y">
+                <tr><td colspan="8" class="p-4 text-center text-slate-400">Pilih rentang tanggal.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. REKAP HARIAN TAB -->
+      <section id="tab-rekapHarian" class="tab-content hidden">
+        <div class="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-slate-200 mb-5">
+          <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-4">
+            <div>
+              <h2 class="text-lg sm:text-xl font-bold text-blue-950">Rekap Matrix Harian</h2>
+              <p class="text-xs text-slate-500">Tampilan kehadiran harian siswa per bulan & cetak PDF ukuran F4 Landscape.</p>
+            </div>
+            <!-- TOMBOL DOWNLOAD PDF F4 LANDSCAPE -->
+            <button id="btn-download-pdf" onclick="downloadRekapHarianPDF()" class="w-full sm:w-auto bg-rose-600 hover:bg-rose-700 text-white font-bold px-4 py-2.5 rounded-xl text-xs shadow-md transition flex items-center justify-center gap-2">
+              <i class="fa-solid fa-file-pdf text-sm"></i> Download PDF (F4 Landscape)
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-3">
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Kelas</label>
+              <select id="harian-kelas" onchange="renderRekapHarianFromCache()" class="w-full border-slate-300 border rounded-lg px-3 py-2 text-sm bg-slate-50 font-bold"></select>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Bulan</label>
+              <select id="harian-bulan" onchange="renderRekapHarianFromCache()" class="w-full border-slate-300 border rounded-lg px-3 py-2 text-sm bg-slate-50 font-bold">
+                <option value="1">Januari</option><option value="2">Februari</option><option value="3">Maret</option>
+                <option value="4">April</option><option value="5">Mei</option><option value="6">Juni</option>
+                <option value="7">Juli</option><option value="8">Agustus</option><option value="9">September</option>
+                <option value="10">Oktober</option><option value="11">November</option><option value="12">Desember</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Tahun</label>
+              <input type="number" id="harian-tahun" onchange="renderRekapHarianFromCache()" value="2026" class="w-full border-slate-300 border rounded-lg px-3 py-2 text-sm bg-slate-50 font-bold">
+            </div>
+          </div>
+
+          <div id="mobile-week-selector" class="hidden md:hidden border-t border-amber-200 pt-3 mt-3 bg-amber-50/50 p-2 rounded-xl">
+            <label class="block text-xs font-bold text-blue-950 mb-1 flex items-center gap-1">
+              <i class="fa-solid fa-mobile-screen text-amber-500"></i> Mode HP - Pilih Minggu Sekolah:
+            </label>
+            <select id="harian-minggu-hp" onchange="renderCurrentRekapHarianView()" class="w-full border-amber-400 border-2 rounded-lg px-3 py-2 text-xs font-bold bg-white text-blue-950 shadow-sm">
+            </select>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-3 sm:p-4 overflow-hidden">
+          <div id="harian-matrix-container" class="overflow-x-auto">
+            <p class="text-center text-slate-400">Silakan pilih kelas & bulan.</p>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <script>
+    /**
+     * KONFIGURASI URL WEB APP GOOGLE APPS SCRIPT (WAJIB DIISI JIKA UPLOAD KE GITHUB)
+     * Contoh: "https://script.google.com/macros/s/AKfycbx.../exec"
+     */
+    const GAS_API_URL = "https://script.google.com/macros/s/AKfycbydUJuHBcTQM6wj3c8qMaEaSYpZp3rQ2Upc3Rc6ey2485EUF7ZcLNp-MVOlKCLSZSiKzw/exec";
+
+    // GLOBAL CLIENT-SIDE IN-MEMORY CACHE
+    const APP_CACHE = {
+      siswaList: [],
+      presensiList: [],
+      terlambatList: [],
+      manualList: [],
+      kelasList: [],
+      today: ''
+    };
+
+    let pieChartInst = null;
+    let barChartInst = null;
+    let fingerBarChartInst = null;
+    let cachedHarianViewData = null;
+
+    try {
+      if (typeof Chart !== 'undefined' && typeof ChartDataLabels !== 'undefined') {
+        Chart.register(ChartDataLabels);
+      }
+    } catch(err) {
+      console.warn("ChartDataLabels registration deferred:", err);
+    }
+
+    const stackedTotalPlugin = {
+      id: 'stackedTotalPlugin',
+      afterDatasetsDraw(chart) {
+        const { ctx, scales: { x, y } } = chart;
+        chart.data.labels.forEach((label, i) => {
+          let total = 0;
+          chart.data.datasets.forEach(ds => {
+            total += (ds.data[i] || 0);
+          });
+          if (total > 0) {
+            const meta = chart.getDatasetMeta(chart.data.datasets.length - 1);
+            const bar = meta.data[i];
+            if (bar) {
+              ctx.save();
+              ctx.font = 'bold 11px sans-serif';
+              ctx.fillStyle = '#0f172a';
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'bottom';
+              const topY = y.getPixelForValue(total);
+              ctx.fillText(total, bar.x, topY - 4);
+              ctx.restore();
+            }
+          }
+        });
+      }
+    };
+
+    // HYBRID BRIDGE: Otomatis memilih google.script.run (jika di GAS) atau fetch API (jika di GitHub Pages)
+    function isGasEnvironment() {
+      return (typeof google !== 'undefined' && google.script && google.script.run);
+    }
+
+    function fetchMasterFromBackend(onSuccess, onError) {
+      if (isGasEnvironment()) {
+        google.script.run
+          .withSuccessHandler(onSuccess)
+          .withFailureHandler(onError)
+          .getAppMasterData();
+      } else {
+        if (!GAS_API_URL || GAS_API_URL.includes("GANTI_DENGAN")) {
+          onError(new Error("GAS_API_URL belum diisi pada file index.html!"));
+          return;
+        }
+        fetch(`${GAS_API_URL}?action=getMaster`)
+          .then(res => {
+            if (!res.ok) throw new Error("HTTP Error " + res.status);
+            return res.json();
+          })
+          .then(onSuccess)
+          .catch(onError);
+      }
+    }
+
+    function postSaveAbsensiToBackend(tanggal, kelas, payload, onSuccess, onError) {
+      if (isGasEnvironment()) {
+        google.script.run
+          .withSuccessHandler(onSuccess)
+          .withFailureHandler(onError)
+          .saveAbsensiData(tanggal, kelas, payload);
+      } else {
+        fetch(GAS_API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'saveAbsensi',
+            tanggal: tanggal,
+            kelas: kelas,
+            absensiList: payload
+          })
+        })
+        .then(res => res.json())
+        .then(onSuccess)
+        .catch(onError);
+      }
+    }
+
+    // INSTANT TAB SWITCH (0 ms JEDA)
+    function switchTab(tabId) {
+      try {
+        const tabs = document.querySelectorAll('.tab-content');
+        const navBtns = document.querySelectorAll('.nav-btn');
+
+        tabs.forEach(el => el.classList.add('hidden'));
+        navBtns.forEach(el => el.classList.remove('active-nav'));
+
+        const targetTab = document.getElementById('tab-' + tabId);
+        const targetBtn = document.getElementById('btn-' + tabId);
+
+        if (targetTab) targetTab.classList.remove('hidden');
+        if (targetBtn) targetBtn.classList.add('active-nav');
+
+        if (window.innerWidth < 768) {
+          const sidebar = document.getElementById('sidebar-menu');
+          const icon = document.getElementById('menu-icon');
+          if (sidebar) sidebar.classList.add('hidden');
+          if (icon) icon.className = "fa-solid fa-bars";
+        }
+
+        if (tabId === 'dashboard') renderDashboardFromCache();
+        if (tabId === 'absensi') renderAbsensiTableFromCache();
+        if (tabId === 'rekapTotal') renderRekapTotalFromCache();
+        if (tabId === 'rekapHarian') renderRekapHarianFromCache();
+      } catch (err) {
+        console.error("Gagal berpindah tab:", err);
+      }
+    }
+
+    function toggleMobileMenu() {
+      const sidebar = document.getElementById('sidebar-menu');
+      const icon = document.getElementById('menu-icon');
+      if (!sidebar || !icon) return;
+
+      if (sidebar.classList.contains('hidden')) {
+        sidebar.classList.remove('hidden');
+        icon.className = "fa-solid fa-xmark";
+      } else {
+        sidebar.classList.add('hidden');
+        icon.className = "fa-solid fa-bars";
+      }
+    }
+
+    window.onload = function() {
+      fetchMasterFromBackend(initApp, err => {
+        alert("Gagal memuat data master: " + err.message);
+        document.getElementById('app-loader').classList.add('hidden');
+      });
+    };
+
+    function refreshMasterData() {
+      const btn = document.getElementById('btn-sync-server');
+      const orig = `<i class="fa-solid fa-rotate"></i> Perbarui Data Server`;
+      btn.disabled = true;
+      btn.innerHTML = `<i class="fa-solid fa-circle-notch fa-spin"></i> Sinkronisasi...`;
+
+      fetchMasterFromBackend(
+        master => {
+          btn.disabled = false;
+          btn.innerHTML = orig;
+          applyMasterToCache(master);
+          // Re-render tab aktif saat ini
+          const activeBtn = document.querySelector('.nav-btn.active-nav');
+          if (activeBtn) activeBtn.click();
+          alert("Data terbaru dari server berhasil dimuat!");
+        },
+        err => {
+          btn.disabled = false;
+          btn.innerHTML = orig;
+          alert("Gagal sinkronisasi: " + err.message);
+        }
+      );
+    }
+
+    function applyMasterToCache(master) {
+      // Unpack Compact Array ke Object terstruktur di RAM Client
+      APP_CACHE.siswaList = (master.siswaList || []).map(r => ({
+        id: r[0], nama: r[1], kelas: r[2]
+      }));
+      APP_CACHE.presensiList = (master.presensiList || []).map(r => ({
+        tgl: r[0], id: r[1], kelas: r[2], jamMasuk: r[3]
+      }));
+      APP_CACHE.terlambatList = (master.terlambatList || []).map(r => ({
+        tgl: r[0], id: r[1], kelas: r[2]
+      }));
+      APP_CACHE.manualList = (master.manualList || []).map(r => ({
+        tgl: r[0], id: r[1], kelas: r[2], status: r[3]
+      }));
+      APP_CACHE.kelasList = master.kelasList || [];
+      APP_CACHE.today = master.today;
+    }
+
+    function initApp(master) {
+      if (!master) return alert("Gagal mengambil master data.");
+      applyMasterToCache(master);
+
+      document.getElementById('absensi-tanggal').value = master.today;
+      document.getElementById('dash-start').value = master.today;
+      document.getElementById('dash-end').value = master.today;
+      document.getElementById('rekap-start').value = master.today;
+      document.getElementById('rekap-end').value = master.today;
+      
+      const kelasSelects = ['absensi-kelas', 'rekap-kelas', 'harian-kelas'];
+      kelasSelects.forEach(id => {
+        const el = document.getElementById(id);
+        if (el) {
+          el.innerHTML = (id === 'rekap-kelas') ? '<option value="ALL">Semua Kelas</option>' : '';
+          APP_CACHE.kelasList.forEach(k => {
+            let opt = document.createElement('option');
+            opt.value = k; opt.textContent = k;
+            el.appendChild(opt);
+          });
+        }
+      });
+
+      const now = new Date();
+      document.getElementById('harian-bulan').value = now.getMonth() + 1;
+      document.getElementById('harian-tahun').value = now.getFullYear();
+
+      document.getElementById('app-loader').classList.add('hidden');
+      renderDashboardFromCache();
+    }
+
+    // 1. DASHBOARD LOGIC
+    function renderDashboardFromCache() {
+      const startIso = document.getElementById('dash-start').value;
+      const endIso = document.getElementById('dash-end').value;
+      if (!startIso || !endIso) return;
+
+      let totalStat = { Hadir: 0, Ijin: 0, Sakit: 0, Alpa: 0, Terlambat: 0 };
+      let classStat = {};
+      let fingerStat = {};
+      let totalSiswaPerKelas = {};
+
+      APP_CACHE.siswaList.forEach(s => {
+        totalSiswaPerKelas[s.kelas] = (totalSiswaPerKelas[s.kelas] || 0) + 1;
+        if (!classStat[s.kelas]) classStat[s.kelas] = { Hadir: 0, Terlambat: 0, Total: 0 };
+        if (!fingerStat[s.kelas]) fingerStat[s.kelas] = { SudahFinger: 0, Walikelas: 0, BelumFinger: 0 };
+      });
+
+      let sDate = new Date(startIso);
+      let eDate = new Date(endIso);
+      let dayCount = 1;
+      if (!isNaN(sDate.getTime()) && !isNaN(eDate.getTime())) {
+        dayCount = Math.max(1, Math.floor((eDate - sDate) / 86400000) + 1);
+      }
+
+      let recordMap = new Map();
+
+      APP_CACHE.presensiList.forEach(p => {
+        if (p.tgl >= startIso && p.tgl <= endIso) {
+          recordMap.set(`${p.id}_${p.tgl}`, { status: 'Hadir', kelas: p.kelas, type: 'finger' });
+        }
+      });
+
+      APP_CACHE.terlambatList.forEach(t => {
+        if (t.tgl >= startIso && t.tgl <= endIso) {
+          recordMap.set(`${t.id}_${t.tgl}`, { status: 'Terlambat', kelas: t.kelas, type: 'finger' });
+        }
+      });
+
+      APP_CACHE.manualList.forEach(m => {
+        if (m.tgl >= startIso && m.tgl <= endIso) {
+          recordMap.set(`${m.id}_${m.tgl}`, { status: m.status, kelas: m.kelas, type: 'manual' });
+        }
+      });
+
+      recordMap.forEach(rec => {
+        let st = rec.status;
+        let k = rec.kelas;
+        if (totalStat.hasOwnProperty(st)) totalStat[st]++;
+        if (k && classStat[k]) {
+          if (st === 'Hadir') classStat[k].Hadir++;
+          if (st === 'Terlambat') classStat[k].Terlambat++;
+          classStat[k].Total++;
+
+          if (rec.type === 'finger') fingerStat[k].SudahFinger++;
+          else if (rec.type === 'manual') fingerStat[k].Walikelas++;
+        }
+      });
+
+      Object.keys(fingerStat).forEach(k => {
+        let totalTarget = (totalSiswaPerKelas[k] || 0) * dayCount;
+        let logged = fingerStat[k].SudahFinger + fingerStat[k].Walikelas;
+        fingerStat[k].BelumFinger = Math.max(0, totalTarget - logged);
+        totalStat.Alpa += fingerStat[k].BelumFinger;
+      });
+
+      renderDashboardCharts({ totalStat, classStat, fingerStat });
+    }
+
+    function renderDashboardCharts(data) {
+      const classLabels = Object.keys(data.classStat);
+
+      const pieCtx = document.getElementById('pieChart').getContext('2d');
+      if (pieChartInst) pieChartInst.destroy();
+      pieChartInst = new Chart(pieCtx, {
+        type: 'doughnut',
+        data: {
+          labels: Object.keys(data.totalStat),
+          datasets: [{
+            data: Object.values(data.totalStat),
+            backgroundColor: ['#1d4ed8', '#38bdf8', '#f59e0b', '#ef4444', '#8b5cf6']
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            datalabels: { color: '#ffffff', font: { weight: 'bold', size: 11 }, formatter: v => v > 0 ? v : '' }
+          }
+        }
+      });
+
+      const barCtx = document.getElementById('barChart').getContext('2d');
+      if (barChartInst) barChartInst.destroy();
+      barChartInst = new Chart(barCtx, {
+        type: 'bar',
+        data: {
+          labels: classLabels,
+          datasets: [
+            { label: 'Hadir', data: classLabels.map(k => data.classStat[k].Hadir), backgroundColor: '#1d4ed8' },
+            { label: 'Terlambat', data: classLabels.map(k => data.classStat[k].Terlambat), backgroundColor: '#8b5cf6' }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          layout: { padding: { top: 25 } },
+          scales: { x: { stacked: false }, y: { beginAtZero: true, ticks: { stepSize: 1 } } },
+          plugins: { datalabels: { anchor: 'end', align: 'top', font: { weight: 'bold', size: 10 }, color: '#0f172a', formatter: v => v > 0 ? v : '' } }
+        }
+      });
+
+      const fingerCtx = document.getElementById('fingerBarChart').getContext('2d');
+      if (fingerBarChartInst) fingerBarChartInst.destroy();
+      fingerBarChartInst = new Chart(fingerCtx, {
+        type: 'bar',
+        plugins: [stackedTotalPlugin],
+        data: {
+          labels: classLabels,
+          datasets: [
+            { label: 'Sudah Fingerprint', data: classLabels.map(k => data.fingerStat[k].SudahFinger), backgroundColor: '#1d4ed8' },
+            { label: 'Diisi Walikelas', data: classLabels.map(k => data.fingerStat[k].Walikelas), backgroundColor: '#22c55e' },
+            { label: 'Belum Fingerprint', data: classLabels.map(k => data.fingerStat[k].BelumFinger), backgroundColor: '#f59e0b' }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          layout: { padding: { top: 25 } },
+          scales: { x: { stacked: true }, y: { stacked: true, beginAtZero: true, ticks: { stepSize: 5 } } },
+          plugins: { datalabels: { color: '#ffffff', font: { weight: 'bold', size: 10 }, formatter: v => v > 0 ? v : '' } }
+        }
+      });
+    }
+
+    // 2. INPUT ABSENSI
+    function renderAbsensiTableFromCache() {
+      const selectedKelas = document.getElementById('absensi-kelas').value;
+      const selectedTanggal = document.getElementById('absensi-tanggal').value;
+      const tbody = document.getElementById('absensi-table-body');
+
+      if (!selectedKelas || !selectedTanggal) return;
+
+      let siswaList = APP_CACHE.siswaList.filter(s => s.kelas === selectedKelas);
+
+      let terlambatMap = new Map();
+      APP_CACHE.terlambatList.forEach(t => {
+        if (t.tgl === selectedTanggal) terlambatMap.set(t.id, true);
+      });
+
+      let presensiMap = new Map();
+      APP_CACHE.presensiList.forEach(p => {
+        if (p.tgl === selectedTanggal) presensiMap.set(p.id, p.jamMasuk);
+      });
+
+      let manualMap = new Map();
+      APP_CACHE.manualList.forEach(m => {
+        if (m.tgl === selectedTanggal) manualMap.set(m.id, m.status);
+      });
+
+      let items = siswaList.map(s => {
+        let hasFinger = presensiMap.has(s.id);
+        let status = "Alpa";
+        let sumber = "Belum Fingerprint";
+        let isLocked = false;
+
+        if (terlambatMap.has(s.id)) {
+          status = "Terlambat"; sumber = "Rekap Terlambat"; isLocked = true;
+        } else if (manualMap.has(s.id)) {
+          status = manualMap.get(s.id); sumber = "Isian Walikelas";
+        } else if (hasFinger) {
+          status = "Hadir"; sumber = "Fingerprint";
+        }
+
+        return { id: s.id, nama: s.nama, kelas: s.kelas, status, sumber, hasFinger, isLocked, jamMasuk: presensiMap.get(s.id) || "-" };
+      });
+
+      items.sort((a, b) => (a.hasFinger === b.hasFinger) ? a.nama.localeCompare(b.nama) : (a.hasFinger ? 1 : -1));
+
+      tbody.innerHTML = '';
+      if (items.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" class="p-4 text-center text-slate-400">Tidak ada siswa ditemukan di kelas ini.</td></tr>`;
+        return;
+      }
+
+      items.forEach(s => {
+        const tr = document.createElement('tr');
+        tr.className = s.hasFinger ? 'hover:bg-slate-50' : 'bg-amber-100/70 hover:bg-amber-100 border-l-4 border-amber-500 font-medium';
+        tr.setAttribute('data-id', s.id);
+        tr.setAttribute('data-nama', s.nama);
+        tr.setAttribute('data-kelas', s.kelas);
+
+        tr.innerHTML = `
+          <td class="p-2.5 sm:p-3 font-mono text-xs">${s.id}</td>
+          <td class="p-2.5 sm:p-3">
+            <span class="font-bold text-slate-900">${s.nama}</span>
+            ${!s.hasFinger ? '<span class="block sm:inline-block mt-0.5 sm:mt-0 sm:ml-2 px-1.5 py-0.5 text-[9px] bg-amber-500 text-blue-950 font-black rounded uppercase">Belum Finger</span>' : ''}
+          </td>
+          <td class="p-2.5 sm:p-3 text-xs text-slate-500">${s.jamMasuk}</td>
+          <td class="p-2.5 sm:p-3 text-xs">
+            <span class="px-2 py-0.5 rounded border text-[11px] ${s.hasFinger ? 'bg-blue-50 text-blue-800 border-blue-200 font-semibold' : 'bg-rose-50 text-rose-700 border-rose-200'}">
+              ${s.sumber}
+            </span>
+          </td>
+          <td class="p-2.5 sm:p-3 text-center">
+            <select class="status-select border border-slate-300 rounded px-2 py-1 text-xs font-bold ${s.isLocked ? 'bg-slate-100 cursor-not-allowed' : 'bg-white'}" ${s.isLocked ? 'disabled' : ''}>
+              <option value="Hadir" ${s.status === 'Hadir' ? 'selected' : ''}>Hadir</option>
+              <option value="Ijin" ${s.status === 'Ijin' ? 'selected' : ''}>Ijin</option>
+              <option value="Sakit" ${s.status === 'Sakit' ? 'selected' : ''}>Sakit</option>
+              <option value="Alpa" ${s.status === 'Alpa' ? 'selected' : ''}>Alpa</option>
+              <option value="Terlambat" ${s.status === 'Terlambat' ? 'selected' : ''}>Terlambat</option>
+            </select>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function saveAbsensi() {
+      const tanggal = document.getElementById('absensi-tanggal').value;
+      const kelas = document.getElementById('absensi-kelas').value;
+      const rows = document.querySelectorAll('#absensi-table-body tr[data-id]');
+
+      if (rows.length === 0) return alert('Tidak ada data siswa untuk disimpan.');
+
+      const btn = document.getElementById('btn-simpan-absensi');
+      const originalText = `<i class="fa-solid fa-floppy-disk mr-1"></i> Simpan Isian Walikelas`;
+
+      btn.disabled = true;
+      btn.classList.add('opacity-75', 'cursor-not-allowed');
+      btn.innerHTML = `<i class="fa-solid fa-circle-notch fa-spin mr-1"></i> Menyimpan...`;
+
+      let payload = [];
+      rows.forEach(tr => {
+        let id = tr.getAttribute('data-id');
+        let status = tr.querySelector('.status-select').value;
+        payload.push({ id, nama: tr.getAttribute('data-nama'), kelas: tr.getAttribute('data-kelas'), status });
+
+        let existingIndex = APP_CACHE.manualList.findIndex(m => m.tgl === tanggal && m.id === id);
+        if (existingIndex >= 0) {
+          APP_CACHE.manualList[existingIndex].status = status;
+        } else {
+          APP_CACHE.manualList.push({ tgl: tanggal, id, kelas, status });
+        }
+      });
+
+      postSaveAbsensiToBackend(
+        tanggal, kelas, payload,
+        res => {
+          btn.disabled = false;
+          btn.classList.remove('opacity-75', 'cursor-not-allowed');
+          btn.innerHTML = originalText;
+          alert(res.message);
+          renderAbsensiTableFromCache();
+        },
+        err => {
+          btn.disabled = false;
+          btn.classList.remove('opacity-75', 'cursor-not-allowed');
+          btn.innerHTML = originalText;
+          alert("Gagal menyimpan: " + err.message);
+        }
+      );
+    }
+
+    // 3. REKAP TOTAL
+    function renderRekapTotalFromCache() {
+      const selectedKelas = document.getElementById('rekap-kelas').value;
+      const startIso = document.getElementById('rekap-start').value;
+      const endIso = document.getElementById('rekap-end').value;
+      const tbody = document.getElementById('rekap-total-body');
+
+      if (!startIso || !endIso) return;
+
+      let siswaMap = new Map();
+      APP_CACHE.siswaList.forEach(s => {
+        if (selectedKelas === 'ALL' || s.kelas === selectedKelas) {
+          siswaMap.set(s.id, { id: s.id, nama: s.nama, kelas: s.kelas, Hadir: 0, Ijin: 0, Sakit: 0, Alpa: 0, Terlambat: 0 });
+        }
+      });
+
+      let dailyStatusMap = new Map();
+
+      APP_CACHE.presensiList.forEach(p => {
+        if (p.tgl >= startIso && p.tgl <= endIso) dailyStatusMap.set(`${p.id}_${p.tgl}`, 'Hadir');
+      });
+
+      APP_CACHE.terlambatList.forEach(t => {
+        if (t.tgl >= startIso && t.tgl <= endIso) dailyStatusMap.set(`${t.id}_${t.tgl}`, 'Terlambat');
+      });
+
+      APP_CACHE.manualList.forEach(m => {
+        if (m.tgl >= startIso && m.tgl <= endIso) dailyStatusMap.set(`${m.id}_${m.tgl}`, m.status);
+      });
+
+      dailyStatusMap.forEach((st, key) => {
+        let id = key.split('_')[0];
+        if (siswaMap.has(id)) {
+          let item = siswaMap.get(id);
+          if (item.hasOwnProperty(st)) item[st]++;
+        }
+      });
+
+      tbody.innerHTML = '';
+      let data = Array.from(siswaMap.values());
+      if (data.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="8" class="p-4 text-center text-slate-400">Tidak ada data rekap.</td></tr>`;
+        return;
+      }
+
+      data.forEach(item => {
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-slate-50 rekap-row';
+        tr.setAttribute('data-search', `${item.nama.toLowerCase()} ${item.id.toLowerCase()}`);
+        tr.innerHTML = `
+          <td class="p-3 font-mono text-xs">${item.id}</td>
+          <td class="p-3 font-bold text-slate-800">${item.nama}</td>
+          <td class="p-3 text-xs text-slate-500">${item.kelas}</td>
+          <td class="p-3 text-center font-black text-blue-600">${item.Hadir}</td>
+          <td class="p-3 text-center font-black text-sky-600">${item.Ijin}</td>
+          <td class="p-3 text-center font-black text-amber-500">${item.Sakit}</td>
+          <td class="p-3 text-center font-black text-rose-600">${item.Alpa}</td>
+          <td class="p-3 text-center font-black text-purple-600">${item.Terlambat}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+      filterRekapTable();
+    }
+
+    function filterRekapTable() {
+      const q = document.getElementById('rekap-search').value.toLowerCase().trim();
+      document.querySelectorAll('.rekap-row').forEach(r => {
+        r.classList.toggle('hidden', !r.getAttribute('data-search').includes(q));
+      });
+    }
+
+    // 4. REKAP HARIAN MATRIX
+    function renderRekapHarianFromCache() {
+      const selectedKelas = document.getElementById('harian-kelas').value;
+      const bulan = parseInt(document.getElementById('harian-bulan').value);
+      const tahun = parseInt(document.getElementById('harian-tahun').value);
+      const container = document.getElementById('harian-matrix-container');
+
+      if (!selectedKelas || !bulan || !tahun) return;
+
+      let siswaList = APP_CACHE.siswaList.filter(s => s.kelas === selectedKelas);
+      let daysInMonth = new Date(tahun, bulan, 0).getDate();
+      let matrixMap = new Map();
+
+      APP_CACHE.presensiList.forEach(p => matrixMap.set(`${p.id}_${p.tgl}`, 'Hadir'));
+      APP_CACHE.terlambatList.forEach(t => matrixMap.set(`${t.id}_${t.tgl}`, 'Terlambat'));
+      APP_CACHE.manualList.forEach(m => matrixMap.set(`${m.id}_${m.tgl}`, m.status));
+
+      const dayNamesShort = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+      const dayNamesFull = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+      
+      let daysMeta = [];
+      for (let d = 1; d <= daysInMonth; d++) {
+        let dateObj = new Date(tahun, bulan - 1, d);
+        let dayIdx = dateObj.getDay();
+        daysMeta.push({
+          dayNum: d, dayName: dayNamesShort[dayIdx], fullDayName: dayNamesFull[dayIdx],
+          isWeekend: (dayIdx === 0 || dayIdx === 6),
+          dateIso: `${tahun}-${String(bulan).padStart(2, '0')}-${String(d).padStart(2, '0')}`
+        });
+      }
+
+      cachedHarianViewData = { selectedKelas, siswaList, daysMeta, matrixMap, bulan, tahun };
+
+      if (window.innerWidth < 768) {
+        document.getElementById('mobile-week-selector').classList.remove('hidden');
+        populateMobileWeeks(daysMeta);
+      } else {
+        document.getElementById('mobile-week-selector').classList.add('hidden');
+      }
+
+      renderCurrentRekapHarianView();
+    }
+
+    function populateMobileWeeks(daysMeta) {
+      const select = document.getElementById('harian-minggu-hp');
+      select.innerHTML = '';
+      let weeks = [], currentWeek = [], weekNum = 1;
+
+      daysMeta.forEach((d, idx) => {
+        currentWeek.push(d);
+        if (new Date(d.dateIso).getDay() === 0 || idx === daysMeta.length - 1) {
+          weeks.push({
+            index: weekNum, days: currentWeek,
+            label: `Minggu ${weekNum}: ${currentWeek[0].fullDayName} (${currentWeek[0].dayNum}) - ${currentWeek[currentWeek.length - 1].fullDayName} (${currentWeek[currentWeek.length - 1].dayNum})`
+          });
+          currentWeek = []; weekNum++;
+        }
+      });
+
+      cachedHarianViewData.weeks = weeks;
+      weeks.forEach((w, i) => {
+        let opt = document.createElement('option'); opt.value = i; opt.textContent = w.label; select.appendChild(opt);
+      });
+    }
+
+    function renderCurrentRekapHarianView() {
+      if (!cachedHarianViewData) return;
+
+      const { siswaList, daysMeta, matrixMap, bulan, tahun, weeks } = cachedHarianViewData;
+      const container = document.getElementById('harian-matrix-container');
+      const isMobile = window.innerWidth < 768;
+
+      if (!siswaList || siswaList.length === 0) {
+        container.innerHTML = `<p class="text-center text-slate-400 p-4">Tidak ada data siswa.</p>`; return;
+      }
+
+      let activeMeta = daysMeta;
+      if (isMobile && weeks && weeks.length > 0) {
+        const weekIdx = parseInt(document.getElementById('harian-minggu-hp').value || 0);
+        activeMeta = weeks[weekIdx] ? weeks[weekIdx].days : weeks[0].days;
+      }
+
+      let html = `<table class="w-full text-xs text-center border-collapse">
+        <thead><tr class="bg-blue-950 text-white">
+        <th class="p-2 border border-blue-900 text-left min-w-[130px] text-amber-400 font-bold" ${isMobile ? '' : 'rowspan="2"'}>Nama Siswa</th>`;
+
+      if (isMobile) {
+        activeMeta.forEach(m => {
+          let bg = m.isWeekend ? 'bg-rose-900 text-amber-300' : 'bg-blue-900 text-amber-400';
+          html += `<th class="p-1.5 border border-blue-800 uppercase ${bg}"><div class="font-black text-xs">${m.dayName}</div><div class="text-[9px] font-medium">Tgl ${m.dayNum}</div></th>`;
+        });
+        html += `</tr>`;
+      } else {
+        activeMeta.forEach(m => {
+          let bg = m.isWeekend ? 'bg-rose-900 text-amber-300' : '';
+          html += `<th class="p-1 border border-blue-900 w-8 ${bg}">${m.dayNum}</th>`;
+        });
+        html += `</tr><tr class="bg-blue-900 text-amber-300">`;
+        activeMeta.forEach(m => {
+          let bg = m.isWeekend ? 'bg-rose-950 text-amber-400' : 'text-amber-200';
+          html += `<th class="p-0.5 border border-blue-800 text-[10px] ${bg}">${m.dayName}</th>`;
+        });
+        html += `</tr>`;
+      }
+
+      html += `</thead><tbody>`;
+
+      siswaList.forEach(s => {
+        html += `<tr class="hover:bg-slate-50"><td class="p-2 border text-left font-bold text-slate-800 truncate">${s.nama}</td>`;
+        activeMeta.forEach(m => {
+          let dayStr = String(m.dayNum).padStart(2, '0');
+          let mStr = String(bulan).padStart(2, '0');
+          let key = `${s.id}_${tahun}-${mStr}-${dayStr}`;
+          let st = matrixMap.get(key) || '-';
+          let bgClass = m.isWeekend ? 'bg-slate-100/60' : '';
+
+          html += `<td class="p-1.5 border font-black ${getStatusBadgeClass(st)} ${bgClass}">${st.charAt(0)}</td>`;
+        });
+        html += `</tr>`;
+      });
+
+      html += `</tbody></table>`;
+      container.innerHTML = html;
+    }
+
+    function getStatusBadgeClass(st) {
+      if (st === 'Hadir') return 'text-blue-600';
+      if (st === 'Ijin') return 'text-sky-500';
+      if (st === 'Sakit') return 'text-amber-500';
+      if (st === 'Alpa') return 'text-rose-600';
+      if (st === 'Terlambat') return 'text-purple-600';
+      return 'text-slate-300';
+    }
+
+    /**
+     * 5. DOWNLOAD PDF REKAP HARIAN - UKURAN F4 LANDSCAPE (330mm x 215mm)
+     */
+    function downloadRekapHarianPDF() {
+      if (!cachedHarianViewData || !cachedHarianViewData.siswaList || cachedHarianViewData.siswaList.length === 0) {
+        return alert("Tidak ada data Rekap Harian untuk dicetak.");
+      }
+
+      const { selectedKelas, siswaList, daysMeta, matrixMap, bulan, tahun } = cachedHarianViewData;
+      const namaBulanArr = ["", "Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
+      const namaBulan = namaBulanArr[bulan] || bulan;
+
+      const { jsPDF } = window.jspdf;
+      // Ukuran F4 (Folio Indonesia): 330 mm x 215 mm (Landscape)
+      const doc = new jsPDF({
+        orientation: 'landscape',
+        unit: 'mm',
+        format: [330, 215]
+      });
+
+      // Header Dokumen
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(13);
+      doc.setTextColor(15, 23, 42);
+      doc.text("REKAPITULASI KEHADIRAN HARIAN SISWA", 165, 13, { align: "center" });
+
+      doc.setFontSize(9.5);
+      doc.setFont("helvetica", "normal");
+      doc.text(`Kelas : ${selectedKelas}   |   Periode : ${namaBulan} ${tahun}`, 165, 18.5, { align: "center" });
+
+      // Susun Header Tabel 2 Baris (Tanggal + Nama Hari & Total H I S A T)
+      const headRow1 = [
+        { content: 'No', rowSpan: 2, styles: { halign: 'center', valign: 'middle' } },
+        { content: 'ID / PIN', rowSpan: 2, styles: { halign: 'center', valign: 'middle' } },
+        { content: 'Nama Siswa', rowSpan: 2, styles: { halign: 'left', valign: 'middle' } }
+      ];
+      const headRow2 = [];
+
+      daysMeta.forEach(m => {
+        headRow1.push({
+          content: String(m.dayNum),
+          styles: {
+            halign: 'center',
+            fillColor: m.isWeekend ? [153, 27, 27] : [23, 37, 84],
+            textColor: m.isWeekend ? [253, 224, 71] : [255, 255, 255]
+          }
+        });
+        headRow2.push({
+          content: m.dayName,
+          styles: {
+            halign: 'center',
+            fontSize: 5.5,
+            fillColor: m.isWeekend ? [127, 29, 29] : [30, 58, 138],
+            textColor: m.isWeekend ? [253, 224, 71] : [253, 230, 138]
+          }
+        });
+      });
+
+      // Kolom Jumlah Akumulasi di Ujung Kanan
+      headRow1.push({ content: 'Jumlah', colSpan: 5, styles: { halign: 'center', fillColor: [245, 158, 11], textColor: [15, 23, 42] } });
+      ['H', 'I', 'S', 'A', 'T'].forEach(kode => {
+        headRow2.push({ content: kode, styles: { halign: 'center', fillColor: [251, 191, 36], textColor: [15, 23, 42] } });
+      });
+
+      // Susun Baris Data Siswa
+      const mStr = String(bulan).padStart(2, '0');
+      const bodyRows = siswaList.map((s, idx) => {
+        let countH = 0, countI = 0, countS = 0, countA = 0, countT = 0;
+        const row = [idx + 1, s.id, s.nama];
+
+        daysMeta.forEach(m => {
+          const dayStr = String(m.dayNum).padStart(2, '0');
+          const key = `${s.id}_${tahun}-${mStr}-${dayStr}`;
+          const st = matrixMap.get(key) || '-';
+          const huruf = st.charAt(0);
+
+          if (st === 'Hadir') countH++;
+          else if (st === 'Ijin') countI++;
+          else if (st === 'Sakit') countS++;
+          else if (st === 'Alpa') countA++;
+          else if (st === 'Terlambat') countT++;
+
+          row.push({ content: huruf, _status: st, _isWeekend: m.isWeekend });
+        });
+
+        row.push(countH, countI, countS, countA, countT);
+        return row;
+      });
+
+      // Pengaturan Lebar Kolom Presisi untuk F4 Landscape (Total Lebar Efektif ~310mm)
+      const colStyles = {
+        0: { cellWidth: 7, halign: 'center' },
+        1: { cellWidth: 16, halign: 'center' },
+        2: { cellWidth: 46, halign: 'left', fontStyle: 'bold' }
+      };
+      const totalDays = daysMeta.length;
+      const dayColWidth = (310 - 7 - 16 - 46 - (5 * 6.5)) / totalDays; // Otomatis pas 310mm
+      for (let c = 0; c < totalDays; c++) {
+        colStyles[3 + c] = { cellWidth: dayColWidth, halign: 'center' };
+      }
+      for (let k = 0; k < 5; k++) {
+        colStyles[3 + totalDays + k] = { cellWidth: 6.5, halign: 'center', fontStyle: 'bold' };
+      }
+
+      doc.autoTable({
+        startY: 22,
+        margin: { left: 10, right: 10, bottom: 15 },
+        head: [headRow1, headRow2],
+        body: bodyRows,
+        theme: 'grid',
+        styles: {
+          fontSize: 6.8,
+          cellPadding: 1.1,
+          lineColor: [203, 213, 225],
+          lineWidth: 0.15,
+          textColor: [30, 41, 59]
+        },
+        headStyles: {
+          fillColor: [23, 37, 84],
+          textColor: [255, 255, 255],
+          fontStyle: 'bold',
+          fontSize: 6.5,
+          cellPadding: 1
+        },
+        columnStyles: colStyles,
+        didParseCell: function(data) {
+          if (data.section === 'body' && data.cell.raw && typeof data.cell.raw === 'object') {
+            const st = data.cell.raw._status;
+            const isWk = data.cell.raw._isWeekend;
+            if (isWk) data.cell.styles.fillColor = [241, 245, 249];
+            if (st === 'Hadir') { data.cell.styles.textColor = [29, 78, 216]; data.cell.styles.fontStyle = 'bold'; }
+            else if (st === 'Ijin') { data.cell.styles.textColor = [2, 132, 199]; data.cell.styles.fontStyle = 'bold'; }
+            else if (st === 'Sakit') { data.cell.styles.textColor = [217, 119, 6]; data.cell.styles.fontStyle = 'bold'; }
+            else if (st === 'Alpa') { data.cell.styles.textColor = [225, 29, 72]; data.cell.styles.fontStyle = 'bold'; }
+            else if (st === 'Terlambat') { data.cell.styles.textColor = [126, 34, 206]; data.cell.styles.fontStyle = 'bold'; }
+            else { data.cell.styles.textColor = [148, 163, 184]; }
+          }
+        }
+      });
+
+      // Legenda & Tanda Tangan di Bawah Tabel
+      let finalY = doc.lastAutoTable.finalY + 6;
+      if (finalY > 180) {
+        doc.addPage([330, 215], 'landscape');
+        finalY = 18;
+      }
+
+      doc.setFontSize(7.5);
+      doc.setFont("helvetica", "bold");
+      doc.setTextColor(15, 23, 42);
+      doc.text("Keterangan:   H = Hadir   |   I = Ijin   |   S = Sakit   |   A = Alpa   |   T = Terlambat", 10, finalY);
+
+      const tglCetak = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+      doc.setFont("helvetica", "normal");
+      doc.text("Mengetahui,", 35, finalY + 7);
+      doc.text("Tim Kedisiplinan / Kesiswaan", 35, finalY + 11);
+      doc.text("( .............................................. )", 35, finalY + 26);
+
+      doc.text(`Dicetak pada: ${tglCetak}`, 245, finalY + 7);
+      doc.text(`Walikelas ${selectedKelas}`, 245, finalY + 11);
+      doc.text("( .............................................. )", 245, finalY + 26);
+
+      doc.save(`Rekap_Harian_${selectedKelas}_${namaBulan}_${tahun}_F4.pdf`);
+    }
+  </script>
+</body>
+</html>
