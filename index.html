@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Aplikasi Absensi Tim Kedisiplinan</title>
+  <title>SMA AL-AZHAR</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   
@@ -22,6 +22,13 @@
       font-weight: 700 !important;
       box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
     }
+    @keyframes popIn {
+      0% { opacity: 0; transform: scale(0.9) translateY(10px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .animate-pop-in {
+      animation: popIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
   </style>
 </head>
 <body class="bg-slate-100 font-sans text-slate-800 min-h-screen">
@@ -36,6 +43,34 @@
     </div>
   </div>
 
+  <!-- CUSTOM POP-UP MODAL MODERN (PENGGANTI ALERT BROWSER) -->
+  <div id="custom-popup" class="hidden fixed inset-0 z-[110] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs transition-opacity" onclick="if(event.target === this) closeCustomPopup()">
+    <div class="bg-white w-full max-w-sm rounded-2xl shadow-2xl border border-slate-200 overflow-hidden animate-pop-in">
+      <!-- Header Garis Warna -->
+      <div id="popup-top-bar" class="h-2 w-full bg-emerald-500"></div>
+      
+      <div class="p-6 text-center">
+        <!-- Ikon Dinamis -->
+        <div id="popup-icon-wrap" class="w-14 h-14 mx-auto mb-4 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center text-2xl shadow-inner">
+          <i id="popup-icon" class="fa-solid fa-circle-check"></i>
+        </div>
+        
+        <!-- Judul Pop-up -->
+        <h3 id="popup-title" class="text-lg font-extrabold text-blue-950 mb-1.5">Berhasil Disimpan</h3>
+        
+        <!-- Isi Pesan -->
+        <p id="popup-message" class="text-xs sm:text-sm text-slate-600 leading-relaxed mb-6">
+          Data absensi walikelas berhasil disimpan!
+        </p>
+        
+        <!-- Tombol Aksi -->
+        <button id="popup-ok-btn" onclick="closeCustomPopup()" class="w-full py-2.5 px-5 rounded-xl font-bold text-sm text-blue-950 bg-amber-400 hover:bg-amber-500 active:scale-[0.98] shadow-md transition">
+          Oke, Mengerti
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- BADGE INDIKATOR SINKRONISASI LATAR BELAKANG -->
   <div id="bg-sync-toast" class="hidden fixed bottom-4 right-4 z-50 bg-blue-950 text-amber-300 border border-amber-400/50 px-3.5 py-2 rounded-full text-xs font-bold shadow-lg flex items-center gap-2">
     <i class="fa-solid fa-circle-notch fa-spin"></i> Menyegarkan data terbaru...
@@ -47,7 +82,7 @@
     <header class="md:hidden bg-blue-950 text-white p-4 flex justify-between items-center sticky top-0 z-50 shadow-md">
       <div class="flex items-center gap-2">
         <i class="fa-solid fa-user-shield text-amber-400 text-xl"></i>
-        <span class="font-bold text-base tracking-wide text-white">Absensi Kedisiplinan</span>
+        <span class="font-bold text-base tracking-wide text-white">ABSENSI SMA AL-AZHAR</span>
       </div>
       <button onclick="toggleMobileMenu()" class="p-2 text-amber-400 focus:outline-none text-xl">
         <i class="fa-solid fa-bars" id="menu-icon"></i>
@@ -60,7 +95,7 @@
         <i class="fa-solid fa-user-shield text-amber-400 text-2xl"></i>
         <div>
           <h1 class="font-bold text-base leading-tight text-white">Absensi Siswa</h1>
-          <p class="text-xs text-amber-300 font-medium">Tim Kedisiplinan</p>
+          <p class="text-xs text-amber-300 font-medium">Kesiswaan</p>
         </div>
       </div>
 
@@ -260,12 +295,12 @@
         <div class="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-slate-200 mb-5">
           <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-4">
             <div>
-              <h2 class="text-lg sm:text-xl font-bold text-blue-950">Rekap Matrix Harian</h2>
-              <p class="text-xs text-slate-500">Tampilan kehadiran harian siswa per bulan & cetak PDF ukuran F4 Landscape (1 Lembar Penuh).</p>
+              <h2 class="text-lg sm:text-xl font-bold text-blue-950">Matrix 1 Bulan</h2>
+              <p class="text-xs text-slate-500">Tampilan kehadiran harian siswa per bulan.</p>
             </div>
             <!-- TOMBOL DOWNLOAD PDF F4 LANDSCAPE -->
             <button id="btn-download-pdf" onclick="downloadRekapHarianPDF()" class="w-full sm:w-auto bg-rose-600 hover:bg-rose-700 text-white font-bold px-4 py-2.5 rounded-xl text-xs shadow-md transition flex items-center justify-center gap-2">
-              <i class="fa-solid fa-file-pdf text-sm"></i> Download PDF (F4 Landscape)
+              <i class="fa-solid fa-file-pdf text-sm"></i> Download PDF
             </button>
           </div>
 
@@ -313,7 +348,7 @@
      * KONFIGURASI URL WEB APP GOOGLE APPS SCRIPT (WAJIB DIISI JIKA UPLOAD KE GITHUB)
      * Contoh: "https://script.google.com/macros/s/AKfycbx.../exec"
      */
-    const GAS_API_URL = "https://script.google.com/macros/s/AKfycbxy81BvMc68RkLEeOsgpJ1fsr8XY3cUPxHUpr_BzCU5zsIHwv-Yl5Wl8W7bGx0fvjfAcg/exec";
+    const GAS_API_URL = "https://script.google.com/macros/s/AKfycbwQDmaTRNj9aWYQh7tNJ3VyJvuAqqyIe0AN6oj79-17IEqCLBe05AqcphedNd5GtjGY1A/exec";
     const LOCAL_STORAGE_KEY = "ABSENSI_MASTER_CACHE_V13";
 
     const APP_CACHE = {
@@ -330,6 +365,58 @@
     let fingerBarChartInst = null;
     let cachedHarianViewData = null;
     let isInitialized = false;
+
+    /**
+     * FUNGSI CUSTOM POP-UP MODAL MODERN
+     * @param {'success'|'error'|'warning'} type
+     * @param {string} title
+     * @param {string} message
+     */
+    function showCustomPopup(type, title, message) {
+      const modal = document.getElementById('custom-popup');
+      const topBar = document.getElementById('popup-top-bar');
+      const iconWrap = document.getElementById('popup-icon-wrap');
+      const icon = document.getElementById('popup-icon');
+      const titleEl = document.getElementById('popup-title');
+      const msgEl = document.getElementById('popup-message');
+      const okBtn = document.getElementById('popup-ok-btn');
+
+      titleEl.textContent = title;
+      msgEl.textContent = message;
+
+      if (type === 'success') {
+        topBar.className = 'h-2 w-full bg-emerald-500';
+        iconWrap.className = 'w-14 h-14 mx-auto mb-4 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center text-2xl shadow-inner';
+        icon.className = 'fa-solid fa-circle-check';
+        okBtn.className = 'w-full py-2.5 px-5 rounded-xl font-bold text-sm text-white bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] shadow-md transition';
+      } else if (type === 'error') {
+        topBar.className = 'h-2 w-full bg-rose-600';
+        iconWrap.className = 'w-14 h-14 mx-auto mb-4 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center text-2xl shadow-inner';
+        icon.className = 'fa-solid fa-circle-xmark';
+        okBtn.className = 'w-full py-2.5 px-5 rounded-xl font-bold text-sm text-white bg-rose-600 hover:bg-rose-700 active:scale-[0.98] shadow-md transition';
+      } else {
+        topBar.className = 'h-2 w-full bg-amber-500';
+        iconWrap.className = 'w-14 h-14 mx-auto mb-4 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center text-2xl shadow-inner';
+        icon.className = 'fa-solid fa-triangle-exclamation';
+        okBtn.className = 'w-full py-2.5 px-5 rounded-xl font-bold text-sm text-blue-950 bg-amber-400 hover:bg-amber-500 active:scale-[0.98] shadow-md transition';
+      }
+
+      modal.classList.remove('hidden');
+      setTimeout(() => okBtn.focus(), 50);
+    }
+
+    function closeCustomPopup() {
+      document.getElementById('custom-popup').classList.add('hidden');
+    }
+
+    // Tutup popup jika menekan tombol Escape atau Enter
+    document.addEventListener('keydown', function(e) {
+      const modal = document.getElementById('custom-popup');
+      if (!modal.classList.contains('hidden') && (e.key === 'Escape' || e.key === 'Enter')) {
+        e.preventDefault();
+        closeCustomPopup();
+      }
+    });
 
     try {
       if (typeof Chart !== 'undefined' && typeof ChartDataLabels !== 'undefined') {
@@ -459,7 +546,6 @@
       }
     }
 
-    // STALE-WHILE-REVALIDATE INITIALIZATION (< 0.2s jika ada cache lokal, < 3s pada load pertama)
     window.onload = function() {
       let hasLocal = false;
       try {
@@ -467,7 +553,7 @@
         if (savedRaw) {
           const parsedMaster = JSON.parse(savedRaw);
           if (parsedMaster && parsedMaster.siswaList && parsedMaster.siswaList.length > 0) {
-            initApp(parsedMaster, false);
+            initApp(parsedMaster);
             hasLocal = true;
           }
         }
@@ -488,7 +574,7 @@
           } catch (e) {}
 
           if (!hasLocal) {
-            initApp(master, false);
+            initApp(master);
           } else {
             applyMasterToCache(master);
             refreshActiveTabView();
@@ -497,8 +583,8 @@
         err => {
           document.getElementById('bg-sync-toast').classList.add('hidden');
           if (!hasLocal) {
-            alert("Gagal memuat data master: " + err.message);
             document.getElementById('app-loader').classList.add('hidden');
+            showCustomPopup('error', 'Gagal Memuat Data', err.message);
           }
         }
       );
@@ -521,7 +607,7 @@
       btn.innerHTML = `<i class="fa-solid fa-circle-notch fa-spin"></i> Sinkronisasi...`;
 
       fetchMasterFromBackend(
-        true, // forceRefresh = true (ambil fresh dari Google Sheets)
+        true,
         master => {
           btn.disabled = false;
           btn.innerHTML = orig;
@@ -530,12 +616,12 @@
           } catch (e) {}
           applyMasterToCache(master);
           refreshActiveTabView();
-          alert("Data terbaru dari server berhasil dimuat!");
+          showCustomPopup('success', 'Sinkronisasi Selesai', 'Data terbaru dari Google Sheets berhasil dimuat!');
         },
         err => {
           btn.disabled = false;
           btn.innerHTML = orig;
-          alert("Gagal sinkronisasi: " + err.message);
+          showCustomPopup('error', 'Gagal Sinkronisasi', err.message);
         }
       );
     }
@@ -558,7 +644,11 @@
     }
 
     function initApp(master) {
-      if (!master) return alert("Gagal mengambil master data.");
+      if (!master) {
+        document.getElementById('app-loader').classList.add('hidden');
+        showCustomPopup('error', 'Kesalahan Data', 'Gagal mengambil master data dari server.');
+        return;
+      }
       applyMasterToCache(master);
 
       if (!isInitialized) {
@@ -813,7 +903,9 @@
       const kelas = document.getElementById('absensi-kelas').value;
       const rows = document.querySelectorAll('#absensi-table-body tr[data-id]');
 
-      if (rows.length === 0) return alert('Tidak ada data siswa untuk disimpan.');
+      if (rows.length === 0) {
+        return showCustomPopup('warning', 'Data Kosong', 'Tidak ada data siswa untuk disimpan.');
+      }
 
       const btn = document.getElementById('btn-simpan-absensi');
       const originalText = `<i class="fa-solid fa-floppy-disk mr-1"></i> Simpan Isian Walikelas`;
@@ -836,7 +928,6 @@
         }
       });
 
-      // Simpan pembaruan ke localStorage juga agar tetap sinkron jika halaman di-refresh
       try {
         const compactSave = {
           siswaList: APP_CACHE.siswaList.map(s => [s.id, s.nama, s.kelas]),
@@ -855,14 +946,14 @@
           btn.disabled = false;
           btn.classList.remove('opacity-75', 'cursor-not-allowed');
           btn.innerHTML = originalText;
-          alert(res.message);
           renderAbsensiTableFromCache();
+          showCustomPopup('success', 'Absensi Tersimpan', res.message || 'Data absensi walikelas berhasil disimpan!');
         },
         err => {
           btn.disabled = false;
           btn.classList.remove('opacity-75', 'cursor-not-allowed');
           btn.innerHTML = originalText;
-          alert("Gagal menyimpan: " + err.message);
+          showCustomPopup('error', 'Gagal Menyimpan', err.message);
         }
       );
     }
@@ -1077,7 +1168,7 @@
      */
     function downloadRekapHarianPDF() {
       if (!cachedHarianViewData || !cachedHarianViewData.siswaList || cachedHarianViewData.siswaList.length === 0) {
-        return alert("Tidak ada data Rekap Harian untuk dicetak.");
+        return showCustomPopup('warning', 'Data Tidak Tersedia', 'Tidak ada data Rekap Harian untuk dicetak ke PDF.');
       }
 
       const { selectedKelas, siswaList, daysMeta, matrixMap, bulan, tahun } = cachedHarianViewData;
@@ -1085,14 +1176,12 @@
       const namaBulan = namaBulanArr[bulan] || bulan;
 
       const { jsPDF } = window.jspdf;
-      // Ukuran F4 (Folio Indonesia): 330 mm x 215 mm (Landscape)
       const doc = new jsPDF({
         orientation: 'landscape',
         unit: 'mm',
         format: [330, 215]
       });
 
-      // Header Dokumen Ringkas
       doc.setFont("helvetica", "bold");
       doc.setFontSize(11.5);
       doc.setTextColor(15, 23, 42);
@@ -1102,7 +1191,6 @@
       doc.setFont("helvetica", "normal");
       doc.text(`Kelas : ${selectedKelas}   |   Periode : ${namaBulan} ${tahun}`, 165, 13.8, { align: "center" });
 
-      // Header Tabel 2 Baris
       const headRow1 = [
         { content: 'No', rowSpan: 2, styles: { halign: 'center', valign: 'middle' } },
         { content: 'ID / PIN', rowSpan: 2, styles: { halign: 'center', valign: 'middle' } },
@@ -1159,7 +1247,6 @@
         return row;
       });
 
-      // Lebar Kolom Presisi Total 314 mm (margin kiri 8mm, kanan 8mm)
       const colStyles = {
         0: { cellWidth: 6.5, halign: 'center' },
         1: { cellWidth: 15.5, halign: 'center' },
@@ -1174,7 +1261,6 @@
         colStyles[3 + totalDays + k] = { cellWidth: 6.2, halign: 'center', fontStyle: 'bold' };
       }
 
-      // Auto-scale padding vertikal jika jumlah siswa banyak agar selalu muat 1 halaman F4
       const dynamicPadding = siswaList.length > 36 ? 0.52 : 0.72;
       const dynamicFont = siswaList.length > 36 ? 6.0 : 6.4;
 
@@ -1215,9 +1301,7 @@
         }
       });
 
-      // Legenda & Blok Tanda Tangan Rapat (Muat di Halaman 1 F4 Landscape)
       let finalY = doc.lastAutoTable.finalY + 3.8;
-      // Hanya pindah halaman jika benar-benar melebihi batas bawah kertas 215mm (misal > 55 siswa)
       if (finalY > 192) {
         doc.addPage([330, 215], 'landscape');
         finalY = 14;
@@ -1232,12 +1316,10 @@
       doc.setFont("helvetica", "normal");
       doc.setFontSize(7.2);
       
-      // TTD Kiri (Tim Kedisiplinan)
       doc.text("Mengetahui,", 32, finalY + 4.5);
       doc.text("Tim Kedisiplinan / Kesiswaan", 32, finalY + 8);
       doc.text("( .............................................. )", 32, finalY + 17.5);
 
-      // TTD Kanan (Walikelas)
       doc.text(`Dicetak pada: ${tglCetak}`, 242, finalY + 4.5);
       doc.text(`Walikelas ${selectedKelas}`, 242, finalY + 8);
       doc.text("( .............................................. )", 242, finalY + 17.5);
