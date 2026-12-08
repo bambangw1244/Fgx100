@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>SMA AL-AZHAR</title>
   <link rel="icon" type="image/png" href="https://files.catbox.moe/ie3en4.png">
+  <link rel="shortcut icon" type="image/png" href="https://files.catbox.moe/ie3en4.png">
+  <link rel="apple-touch-icon" href="https://files.catbox.moe/ie3en4.png">
+
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   
@@ -15,6 +18,9 @@
   <!-- jsPDF & AutoTable untuk Download PDF F4 Landscape -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+
+  <!-- SheetJS (XLSX) untuk Download Excel Rekap Total -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   
   <style>
     .active-nav {
@@ -36,35 +42,30 @@
 
   <!-- INITIAL LOADING SCREEN OVERLAY -->
   <div id="app-loader" class="fixed inset-0 bg-blue-950 z-[100] flex flex-col items-center justify-center text-white p-4">
-    <i class="fa-solid fa-user-shield text-amber-400 text-6xl animate-bounce mb-4"></i>
-    <h2 class="text-xl font-bold tracking-wide">Memuat Aplikasi Absensi...</h2>
+    <img src="https://files.catbox.moe/ie3en4.png" alt="Logo SMA AL-AZHAR" class="w-20 h-20 object-contain animate-bounce mb-4 drop-shadow-lg">
+    <h2 class="text-xl font-bold tracking-wide">SMA AL-AZHAR</h2>
     <p class="text-xs text-amber-300 mt-1 mb-4">Menyiapkan data kehadiran cepat...</p>
     <div class="w-48 bg-blue-900 rounded-full h-2 overflow-hidden">
       <div class="bg-amber-400 h-full w-full animate-pulse"></div>
     </div>
   </div>
 
-  <!-- CUSTOM POP-UP MODAL MODERN (PENGGANTI ALERT BROWSER) -->
+  <!-- CUSTOM POP-UP MODAL MODERN -->
   <div id="custom-popup" class="hidden fixed inset-0 z-[110] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs transition-opacity" onclick="if(event.target === this) closeCustomPopup()">
     <div class="bg-white w-full max-w-sm rounded-2xl shadow-2xl border border-slate-200 overflow-hidden animate-pop-in">
-      <!-- Header Garis Warna -->
       <div id="popup-top-bar" class="h-2 w-full bg-emerald-500"></div>
       
       <div class="p-6 text-center">
-        <!-- Ikon Dinamis -->
         <div id="popup-icon-wrap" class="w-14 h-14 mx-auto mb-4 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center text-2xl shadow-inner">
           <i id="popup-icon" class="fa-solid fa-circle-check"></i>
         </div>
         
-        <!-- Judul Pop-up -->
         <h3 id="popup-title" class="text-lg font-extrabold text-blue-950 mb-1.5">Berhasil Disimpan</h3>
         
-        <!-- Isi Pesan -->
         <p id="popup-message" class="text-xs sm:text-sm text-slate-600 leading-relaxed mb-6">
           Data absensi walikelas berhasil disimpan!
         </p>
         
-        <!-- Tombol Aksi -->
         <button id="popup-ok-btn" onclick="closeCustomPopup()" class="w-full py-2.5 px-5 rounded-xl font-bold text-sm text-blue-950 bg-amber-400 hover:bg-amber-500 active:scale-[0.98] shadow-md transition">
           Oke, Mengerti
         </button>
@@ -81,8 +82,8 @@
     
     <!-- HEADER MODE HP -->
     <header class="md:hidden bg-blue-950 text-white p-4 flex justify-between items-center sticky top-0 z-50 shadow-md">
-      <div class="flex items-center gap-2">
-        <i class="fa-solid fa-user-shield text-amber-400 text-xl"></i>
+      <div class="flex items-center gap-2.5">
+        <img src="https://files.catbox.moe/ie3en4.png" alt="Logo" class="w-7 h-7 object-contain">
         <span class="font-bold text-base tracking-wide text-white">SMA AL-AZHAR</span>
       </div>
       <button onclick="toggleMobileMenu()" class="p-2 text-amber-400 focus:outline-none text-xl">
@@ -93,7 +94,7 @@
     <!-- SIDEBAR NAVIGATION -->
     <aside id="sidebar-menu" class="hidden md:flex flex-col w-full md:w-64 bg-blue-950 text-white flex-shrink-0 z-40 transition-all duration-300">
       <div class="hidden md:flex p-5 border-b border-blue-900 items-center gap-3 bg-blue-900/50">
-        <i class="fa-solid fa-user-shield text-amber-400 text-2xl"></i>
+        <img src="https://files.catbox.moe/ie3en4.png" alt="Logo SMA AL-AZHAR" class="w-10 h-10 object-contain flex-shrink-0">
         <div>
           <h1 class="font-bold text-base leading-tight text-white">SMA AL-AZHAR</h1>
           <p class="text-xs text-amber-300 font-medium">Kesiswaan</p>
@@ -111,7 +112,7 @@
           <i class="fa-solid fa-list-check w-5 text-center"></i> Rekap Total
         </button>
         <button onclick="switchTab('rekapHarian')" id="btn-rekapHarian" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-left text-sm font-medium hover:bg-blue-900 transition">
-          <i class="fa-solid fa-calendar-days w-5 text-center"></i> Per Bulan
+          <i class="fa-solid fa-calendar-days w-5 text-center"></i> Rekap Bulan
         </button>
       </nav>
 
@@ -241,7 +242,16 @@
       <!-- 3. REKAP TOTAL TAB -->
       <section id="tab-rekapTotal" class="tab-content hidden">
         <div class="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-slate-200 mb-5">
-          <h2 class="text-lg sm:text-xl font-bold mb-3 text-blue-950">Rekap Akumulasi Absensi</h2>
+          <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-4">
+            <div>
+              <h2 class="text-lg sm:text-xl font-bold text-blue-950">Rekap Akumulasi Absensi</h2>
+              <p class="text-xs text-slate-500">Akumulasi kehadiran per siswa berdasarkan rentang tanggal & ekspor ke Excel.</p>
+            </div>
+            <!-- TOMBOL DOWNLOAD EXCEL -->
+            <button id="btn-download-excel" onclick="downloadRekapTotalExcel()" class="w-full sm:w-auto bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-4 py-2.5 rounded-xl text-xs shadow-md transition flex items-center justify-center gap-2">
+              <i class="fa-solid fa-file-excel text-sm"></i> Download Excel (.xlsx)
+            </button>
+          </div>
           
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
             <div>
@@ -296,8 +306,8 @@
         <div class="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-slate-200 mb-5">
           <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-4">
             <div>
-              <h2 class="text-lg sm:text-xl font-bold text-blue-950">Matrix 1 Bulan</h2>
-              <p class="text-xs text-slate-500">Tampilan kehadiran harian siswa per bulan.</p>
+              <h2 class="text-lg sm:text-xl font-bold text-blue-950">Rekap Matrix Harian</h2>
+              <p class="text-xs text-slate-500">Tampilan kehadiran harian siswa per bulan & cetak PDF.</p>
             </div>
             <!-- TOMBOL DOWNLOAD PDF F4 LANDSCAPE -->
             <button id="btn-download-pdf" onclick="downloadRekapHarianPDF()" class="w-full sm:w-auto bg-rose-600 hover:bg-rose-700 text-white font-bold px-4 py-2.5 rounded-xl text-xs shadow-md transition flex items-center justify-center gap-2">
@@ -349,7 +359,7 @@
      * KONFIGURASI URL WEB APP GOOGLE APPS SCRIPT (WAJIB DIISI JIKA UPLOAD KE GITHUB)
      * Contoh: "https://script.google.com/macros/s/AKfycbx.../exec"
      */
-    const GAS_API_URL = "https://script.google.com/macros/s/AKfycbwQDmaTRNj9aWYQh7tNJ3VyJvuAqqyIe0AN6oj79-17IEqCLBe05AqcphedNd5GtjGY1A/exec";
+    const GAS_API_URL = "https://script.google.com/macros/s/AKfycbxy81BvMc68RkLEeOsgpJ1fsr8XY3cUPxHUpr_BzCU5zsIHwv-Yl5Wl8W7bGx0fvjfAcg/exec";
     const LOCAL_STORAGE_KEY = "ABSENSI_MASTER_CACHE_V13";
 
     const APP_CACHE = {
@@ -364,15 +374,10 @@
     let pieChartInst = null;
     let barChartInst = null;
     let fingerBarChartInst = null;
+    let cachedRekapTotalData = [];
     let cachedHarianViewData = null;
     let isInitialized = false;
 
-    /**
-     * FUNGSI CUSTOM POP-UP MODAL MODERN
-     * @param {'success'|'error'|'warning'} type
-     * @param {string} title
-     * @param {string} message
-     */
     function showCustomPopup(type, title, message) {
       const modal = document.getElementById('custom-popup');
       const topBar = document.getElementById('popup-top-bar');
@@ -410,7 +415,6 @@
       document.getElementById('custom-popup').classList.add('hidden');
     }
 
-    // Tutup popup jika menekan tombol Escape atau Enter
     document.addEventListener('keydown', function(e) {
       const modal = document.getElementById('custom-popup');
       if (!modal.classList.contains('hidden') && (e.key === 'Escape' || e.key === 'Enter')) {
@@ -998,13 +1002,13 @@
       });
 
       tbody.innerHTML = '';
-      const data = Array.from(siswaMap.values());
-      if (data.length === 0) {
+      cachedRekapTotalData = Array.from(siswaMap.values());
+      if (cachedRekapTotalData.length === 0) {
         tbody.innerHTML = `<tr><td colspan="8" class="p-4 text-center text-slate-400">Tidak ada data rekap.</td></tr>`;
         return;
       }
 
-      data.forEach(item => {
+      cachedRekapTotalData.forEach(item => {
         const tr = document.createElement('tr');
         tr.className = 'hover:bg-slate-50 rekap-row';
         tr.setAttribute('data-search', `${item.nama.toLowerCase()} ${item.id.toLowerCase()}`);
@@ -1028,6 +1032,106 @@
       document.querySelectorAll('.rekap-row').forEach(r => {
         r.classList.toggle('hidden', !r.getAttribute('data-search').includes(q));
       });
+    }
+
+    /**
+     * DOWNLOAD EXCEL (.XLSX) HALAMAN REKAP TOTAL
+     */
+    function downloadRekapTotalExcel() {
+      if (!cachedRekapTotalData || cachedRekapTotalData.length === 0) {
+        return showCustomPopup('warning', 'Data Tidak Tersedia', 'Tidak ada data Rekap Total untuk diekspor ke Excel.');
+      }
+
+      if (typeof XLSX === 'undefined') {
+        return showCustomPopup('error', 'Library Belum Siap', 'Modul Excel belum termuat sempurna. Silakan segarkan halaman.');
+      }
+
+      const selectedKelas = document.getElementById('rekap-kelas').value;
+      const startIso = document.getElementById('rekap-start').value;
+      const endIso = document.getElementById('rekap-end').value;
+      const searchQ = document.getElementById('rekap-search').value.toLowerCase().trim();
+
+      // Filter mengikuti kotak pencarian jika sedang diisi
+      const exportList = searchQ
+        ? cachedRekapTotalData.filter(item => `${item.nama.toLowerCase()} ${item.id.toLowerCase()}`.includes(searchQ))
+        : cachedRekapTotalData;
+
+      if (exportList.length === 0) {
+        return showCustomPopup('warning', 'Hasil Pencarian Kosong', 'Tidak ada baris siswa yang cocok dengan filter pencarian untuk diekspor.');
+      }
+
+      const labelKelas = selectedKelas === 'ALL' ? 'Semua Kelas' : `Kelas ${selectedKelas}`;
+      const aoa = [
+        ['REKAPITULASI AKUMULASI ABSENSI SISWA - SMA AL-AZHAR'],
+        [`Filter: ${labelKelas}  |  Periode: ${startIso} s/d ${endIso}`],
+        [],
+        ['No', 'ID / PIN Siswa', 'Nama Siswa', 'Kelas', 'Hadir (H)', 'Ijin (I)', 'Sakit (S)', 'Alpa (A)', 'Terlambat (T)']
+      ];
+
+      let sumH = 0, sumI = 0, sumS = 0, sumA = 0, sumT = 0;
+
+      exportList.forEach((item, idx) => {
+        sumH += item.Hadir;
+        sumI += item.Ijin;
+        sumS += item.Sakit;
+        sumA += item.Alpa;
+        sumT += item.Terlambat;
+
+        aoa.push([
+          idx + 1,
+          item.id,
+          item.nama,
+          item.kelas,
+          item.Hadir,
+          item.Ijin,
+          item.Sakit,
+          item.Alpa,
+          item.Terlambat
+        ]);
+      });
+
+      // Baris Total Akumulasi
+      aoa.push([
+        '',
+        '',
+        'TOTAL AKUMULASI',
+        '',
+        sumH,
+        sumI,
+        sumS,
+        sumA,
+        sumT
+      ]);
+
+      const ws = XLSX.utils.aoa_to_sheet(aoa);
+
+      // Pengaturan lebar kolom otomatis agar rapi
+      ws['!cols'] = [
+        { wch: 6 },  // No
+        { wch: 16 }, // ID / PIN
+        { wch: 32 }, // Nama Siswa
+        { wch: 12 }, // Kelas
+        { wch: 12 }, // Hadir
+        { wch: 11 }, // Ijin
+        { wch: 11 }, // Sakit
+        { wch: 11 }, // Alpa
+        { wch: 14 }  // Terlambat
+      ];
+
+      // Merge header kop judul
+      ws['!merges'] = [
+        { s: { r: 0, c: 0 }, e: { r: 0, c: 8 } },
+        { s: { r: 1, c: 0 }, e: { r: 1, c: 8 } }
+      ];
+
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Rekap Total');
+
+      const safeKelas = selectedKelas === 'ALL' ? 'Semua_Kelas' : selectedKelas.replace(/[^a-zA-Z0-9_-]/g, '_');
+      const fileName = `Rekap_Total_${safeKelas}_${startIso}_sd_${endIso}.xlsx`;
+
+      XLSX.writeFile(wb, fileName);
+      showCustomPopup('success', 'Excel Berhasil Diunduh', `File "${fileName}" telah berhasil disimpan ke perangkat Anda.`);
     }
 
     // 4. REKAP HARIAN MATRIX
@@ -1186,7 +1290,7 @@
       doc.setFont("helvetica", "bold");
       doc.setFontSize(11.5);
       doc.setTextColor(15, 23, 42);
-      doc.text("REKAPITULASI KEHADIRAN HARIAN SISWA", 165, 9.5, { align: "center" });
+      doc.text("REKAPITULASI KEHADIRAN HARIAN SISWA - SMA AL-AZHAR", 165, 9.5, { align: "center" });
 
       doc.setFontSize(8.5);
       doc.setFont("helvetica", "normal");
